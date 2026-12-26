@@ -1,0 +1,8 @@
+# Build artifacts
+.build/
+dist/
+Resources/AppIcon.iconset/
+
+# macOS
+.DS_Store
+*.xcuserstate
