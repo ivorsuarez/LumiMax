@@ -27,14 +27,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        let args = CommandLine.arguments
+
+        // Console mode: check GitHub Releases for a newer version and exit.
+        if args.contains("--check-updates") {
+            var override: String?
+            if let index = args.firstIndex(of: "--check-updates"),
+               index + 1 < args.count,
+               !args[index + 1].hasPrefix("--") {
+                override = args[index + 1]
+            }
+            UpdateChecker.shared.runCLI(currentVersionOverride: override) {
+                exit(0)
+            }
+            return
+        }
+
         BoostEngine.shared.start()
-        if CommandLine.arguments.contains("--selftest") {
+        if !args.contains("--panel-preview") && !args.contains("--selftest") {
+            UpdateChecker.shared.checkIfDue()
+        }
+
+        if args.contains("--selftest") {
             DispatchQueue.main.async {
                 BoostEngine.shared.runSelfTest()
             }
         }
-        if CommandLine.arguments.contains("--panel-preview") {
-            let active = CommandLine.arguments.contains("--active")
+        if args.contains("--panel-preview") {
+            let active = args.contains("--active")
+            if args.contains("--fake-update") {
+                UpdateChecker.shared.previewSimulateUpdate()
+            }
             DispatchQueue.main.async { [weak self] in
                 self?.showPanelPreview(active: active)
             }

@@ -3,6 +3,7 @@ import AppKit
 
 struct PopoverView: View {
     @EnvironmentObject private var engine: BoostEngine
+    @StateObject private var updater = UpdateChecker.shared
 
     private let amber = Color(red: 1.0, green: 0.60, blue: 0.18)
     private let coral = Color(red: 0.96, green: 0.34, blue: 0.20)
@@ -18,6 +19,10 @@ struct PopoverView: View {
         VStack(alignment: .leading, spacing: 12) {
             header
             powerButton
+
+            if let version = updater.availableVersion {
+                updateBanner(version: version)
+            }
 
             if let message = engine.statusMessage {
                 banner(message, icon: "exclamationmark.triangle.fill", tint: amber)
@@ -256,18 +261,88 @@ struct PopoverView: View {
     // MARK: Footer
 
     private var footer: some View {
-        HStack {
-            Text("v1.0 · Gratis y sin cuentas")
-                .font(.system(size: 10))
-                .foregroundStyle(.white.opacity(0.42))
-            Spacer()
-            Button("Salir") {
-                NSApp.terminate(nil)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Text("v\(UpdateChecker.currentVersion) · Gratis")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.white.opacity(0.42))
+                    .help("Sin cuentas, sin anuncios y sin telemetría.")
+                Spacer(minLength: 4)
+                Button(action: { updater.checkNow() }) {
+                    if updater.isChecking {
+                        ProgressView()
+                            .controlSize(.mini)
+                    } else {
+                        Text("Buscar actualizaciones")
+                    }
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.white.opacity(0.72))
+                .help("Comprueba si hay una versión nueva publicada en GitHub Releases.")
+                Button("Salir") {
+                    NSApp.terminate(nil)
+                }
+                .buttonStyle(.plain)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(amber)
             }
-            .buttonStyle(.plain)
-            .font(.caption.weight(.medium))
-            .foregroundStyle(amber)
+            if let message = updater.manualMessage {
+                Text(message)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.white.opacity(0.62))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
+    }
+
+    // MARK: Update notice
+
+    private func updateBanner(version: String) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 8) {
+                Image(systemName: "arrow.down.circle.fill")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(amber)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Nueva versión v\(version) disponible")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.white)
+                    Text("Publicada en GitHub Releases")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.white.opacity(0.60))
+                }
+                Spacer(minLength: 4)
+                Button("Ver") {
+                    if let url = updater.availableURL {
+                        NSWorkspace.shared.open(url)
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(amber)
+                .controlSize(.small)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.white)
+            }
+            HStack {
+                Spacer()
+                Button("Omitir esta versión") {
+                    updater.skipAvailable()
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.white.opacity(0.55))
+            }
+        }
+        .padding(9)
+        .background(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(amber.opacity(0.16))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .strokeBorder(amber.opacity(0.35), lineWidth: 1)
+        )
     }
 
     private func banner(_ text: String, icon: String, tint: Color) -> some View {
